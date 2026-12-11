@@ -34,15 +34,15 @@
   <div id="scene"></div><div class="vignette"></div>
   <div class="loading" id="loading"><div class="loading-inner">PREPARING THE VIEW<div class="loader"></div><span style="font-size:9px;color:#78909f;letter-spacing:.16em">EARTH · ORBIT · 400 KM</span></div></div>
   <header><div><div class="brand">O V E R V I E W</div><div class="tagline">A living view of Earth from orbit</div></div><div class="status">ORBITAL VIEW</div></header>
-  <div class="hint">DRAG TO LOOK AROUND<br>SCROLL TO APPROACH / REcede</div>
+  <div class="hint">DRAG IN ANY DIRECTION TO ROLL THE GLOBE<br>SCROLL TO APPROACH / RECEDE</div>
   <section class="caption"><div class="eyebrow">LOW EARTH ORBIT · 51.6° INCLINATION</div><h1>One world.</h1><p>No borders from here. Just one living planet, suspended in the quiet.</p></section>
   <div class="readout"><div class="value" id="altitude">408 km</div><div class="label">ORBITAL ALTITUDE</div></div>
   <nav aria-label="View controls">
-    <button id="orbit" class="active">ORBIT</button><button id="pause">PAUSE</button><button id="home">RESET VIEW</button><button id="lights">NIGHT SIDE</button>
+    <button id="home">RESET VIEW</button><button id="weather">WEATHER</button><button id="lights">NIGHT LIGHTS</button>
   </nav>
 <script type="module">
 import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { TrackballControls } from 'three/addons/controls/TrackballControls.js';
 
 const mount=document.querySelector('#scene');
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x030812);
@@ -51,7 +51,9 @@ camera.position.set(0,0,5.9);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;mount.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.045;controls.minDistance=3.25;controls.maxDistance=11;controls.rotateSpeed=.42;controls.zoomSpeed=.65;controls.enablePan=false;controls.autoRotate=true;controls.autoRotateSpeed=.28;
+const controls=new TrackballControls(camera,renderer.domElement);
+controls.rotateSpeed=2.4;controls.zoomSpeed=.85;controls.panSpeed=0;controls.noPan=true;controls.noZoom=false;
+controls.staticMoving=false;controls.dynamicDampingFactor=.12;controls.minDistance=3.15;controls.maxDistance=11;
 const loader=new THREE.TextureLoader();loader.setCrossOrigin('anonymous');
 const tex=(name)=>loader.load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/'+name);
 const earthGroup=new THREE.Group();scene.add(earthGroup);
@@ -59,23 +61,78 @@ const geometry=new THREE.SphereGeometry(1,96,96);
 const earthMat=new THREE.MeshPhongMaterial({color:0xffffff,specular:new THREE.Color(0x263a48),shininess:13});
 earthMat.map=tex('earth_atmos_2048.jpg');earthMat.specularMap=tex('earth_specular_2048.jpg');earthMat.bumpMap=tex('earth_normal_2048.jpg');earthMat.bumpScale=.018;
 const earth=new THREE.Mesh(geometry,earthMat);earth.rotation.y=-1.35;earthGroup.add(earth);
-const nightMat=new THREE.MeshBasicMaterial({map:tex('earth_lights_2048.png'),transparent:true,blending:THREE.AdditiveBlending,opacity:0,depthWrite:false});
-const night=new THREE.Mesh(new THREE.SphereGeometry(1.001,96,96),nightMat);night.rotation.copy(earth.rotation);earthGroup.add(night);
-const cloudMat=new THREE.MeshPhongMaterial({map:tex('earth_clouds_1024.png'),transparent:true,opacity:.42,depthWrite:false,blending:THREE.NormalBlending});
-const clouds=new THREE.Mesh(new THREE.SphereGeometry(1.012,96,96),cloudMat);clouds.rotation.copy(earth.rotation);earthGroup.add(clouds);
+const nightTexture=tex('earth_lights_2048.png');
+const nightMat=new THREE.ShaderMaterial({
+ uniforms:{nightMap:{value:nightTexture},sunDirection:{value:new THREE.Vector3(1,0,0)},nightOpacity:{value:0}},
+ vertexShader:"varying vec3 vWorldNormal;varying vec2 vUv;void main(){vUv=uv;vWorldNormal=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}",
+ fragmentShader:"uniform sampler2D nightMap;uniform vec3 sunDirection;uniform float nightOpacity;varying vec3 vWorldNormal;varying vec2 vUv;void main(){float sun=dot(normalize(vWorldNormal),normalize(sunDirection));float darkSide=1.0-smoothstep(-0.12,0.10,sun);vec4 city=texture2D(nightMap,vUv);gl_FragColor=vec4(city.rgb,city.a*darkSide*nightOpacity);}",
+ transparent:true,blending:THREE.AdditiveBlending,depthWrite:false
+});
+const night=new THREE.Mesh(new THREE.SphereGeometry(1.003,96,96),nightMat);earthGroup.add(night);
+const weatherMat=new THREE.MeshBasicMaterial({transparent:true,opacity:.34,depthWrite:false});
+const weatherMesh=new THREE.Mesh(new THREE.SphereGeometry(1.008,96,96),weatherMat);
+weatherMesh.visible=false;weatherMesh.renderOrder=3;earthGroup.add(weatherMesh);
 const atmosphereMat=new THREE.ShaderMaterial({vertexShader:`varying vec3 vNormal;varying vec3 vView;void main(){vNormal=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);vView=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,fragmentShader:`varying vec3 vNormal;varying vec3 vView;void main(){float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),3.1);gl_FragColor=vec4(0.20,0.53,0.82,rim*.72);}`,transparent:true,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
 const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.075,96,96),atmosphereMat);earthGroup.add(atmosphere);
 const starsGeo=new THREE.BufferGeometry(),starPositions=[];for(let i=0;i<2600;i++){const r=THREE.MathUtils.randFloat(35,130),u=Math.random()*Math.PI*2,v=Math.acos(THREE.MathUtils.randFloatSpread(2));starPositions.push(r*Math.sin(v)*Math.cos(u),r*Math.cos(v),r*Math.sin(v)*Math.sin(u));}starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));const stars=new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0xc6d8e8,size:.11,sizeAttenuation:true,transparent:true,opacity:.78}));scene.add(stars);
-const sun=new THREE.DirectionalLight(0xfff1dc,2.5);sun.position.set(-5,2,5);scene.add(sun);scene.add(new THREE.AmbientLight(0x34495f,.28));
-let paused=false,showNight=false;
-document.querySelector('#pause').addEventListener('click',e=>{paused=!paused;controls.autoRotate=!paused;e.currentTarget.textContent=paused?'RESUME':'PAUSE';e.currentTarget.classList.toggle('active',paused)});
-document.querySelector('#orbit').addEventListener('click',()=>{paused=false;controls.autoRotate=true;document.querySelector('#pause').textContent='PAUSE';document.querySelector('#pause').classList.remove('active')});
-document.querySelector('#home').addEventListener('click',()=>{camera.position.set(0,0,5.9);controls.target.set(0,0,0);controls.autoRotate=true;paused=false;document.querySelector('#pause').textContent='PAUSE';document.querySelector('#pause').classList.remove('active')});
-document.querySelector('#lights').addEventListener('click',e=>{showNight=!showNight;nightMat.opacity=showNight?.95:0;e.currentTarget.classList.toggle('active',showNight);e.currentTarget.textContent=showNight?'LIGHTS ON':'NIGHT SIDE'});
-function animate(){requestAnimationFrame(animate);if(!paused){clouds.rotation.y+=.00012;earthGroup.rotation.y+=.000035;}controls.update();const distance=camera.position.distanceTo(controls.target);const km=Math.max(180,Math.round((distance-1)*408/4.9));document.querySelector('#altitude').textContent=km.toLocaleString()+' km';renderer.render(scene,camera)}
+const sun=new THREE.DirectionalLight(0xfff1dc,2.35);scene.add(sun);scene.add(new THREE.AmbientLight(0x34495f,.16));
+const sunVector=new THREE.Vector3();
+function updateSun(){
+ const jd=Date.now()/86400000+2440587.5,T=(jd-2451545)/36525,rad=Math.PI/180;
+ const L0=(280.46646+T*(36000.76983+T*.0003032))*rad;
+ const M=(357.52911+T*(35999.05029-.0001537*T))*rad;
+ const C=(1.914602-T*(.004817+.000014*T))*Math.sin(M)+(.019993-.000101*T)*Math.sin(2*M)+.000289*Math.sin(3*M);
+ const omega=(125.04-1934.136*T)*rad,lambda=L0+C*rad-.00569*rad-.00478*rad*Math.sin(omega);
+ const epsilon=(23.439291-.0130042*T+.00256*Math.cos(omega))*rad;
+ const decl=Math.asin(Math.sin(epsilon)*Math.sin(lambda));
+ const ra=Math.atan2(Math.cos(epsilon)*Math.sin(lambda),Math.cos(lambda));
+ const gmst=(280.46061837+360.98564736629*(jd-2451545)+.000387933*T*T-T*T*T/38710000)*rad;
+ const lon=ra-gmst;
+ sunVector.set(-Math.cos(decl)*Math.cos(lon),Math.sin(decl),Math.cos(decl)*Math.sin(lon)).normalize();
+ sun.position.copy(sunVector).multiplyScalar(20);
+ nightMat.uniforms.sunDirection.value.copy(sunVector);
+}
+updateSun();setInterval(updateSun,30000);
+function utcDateDaysAgo(days){const d=new Date();d.setUTCHours(0,0,0,0);d.setUTCDate(d.getUTCDate()-days);return d.toISOString().slice(0,10);}
+function gibsUrl(layer,date,format){
+ const p=new URLSearchParams({SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetMap',LAYERS:layer,STYLES:'',SRS:'EPSG:4326',BBOX:'-180,-90,180,90',WIDTH:'4096',HEIGHT:'2048',FORMAT:format,TRANSPARENT:format==='image/png'?'TRUE':'FALSE',TIME:date});
+ return 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?'+p.toString();
+}
+function loadGibs(layer,daysAgo,format,onLoad,onError){
+ const date=utcDateDaysAgo(daysAgo),tl=new THREE.TextureLoader();tl.setCrossOrigin('anonymous');
+ tl.load(gibsUrl(layer,date,format),texture=>{texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=renderer.capabilities.getMaxAnisotropy();texture.minFilter=THREE.LinearMipmapLinearFilter;onLoad(texture,date);},undefined,onError);
+}
+function loadSatellite(daysAgo){
+ loadGibs('MODIS_Terra_CorrectedReflectance_TrueColor',daysAgo,'image/jpeg',(texture,date)=>{
+  const old=earthMat.map;earthMat.map=texture;earthMat.needsUpdate=true;if(old)old.dispose();
+  document.querySelector('.status').textContent='NASA SATELLITE · '+date;
+  document.querySelector('.eyebrow').textContent='NASA TERRA / MODIS · DAILY TRUE COLOUR';
+ },()=>{if(daysAgo<4)loadSatellite(daysAgo+1);else document.querySelector('.status').textContent='SATELLITE DATA UNAVAILABLE';});
+}
+function loadWeather(daysAgo){
+ loadGibs('MODIS_Terra_Cloud_Fraction_Day',daysAgo,'image/png',(texture,date)=>{
+  const old=weatherMat.map;weatherMat.map=texture;weatherMat.needsUpdate=true;if(old)old.dispose();
+  weatherMesh.visible=true;document.querySelector('#weather').classList.add('active');
+  document.querySelector('#weather').textContent='WEATHER ON';
+  document.querySelector('.status').textContent='NASA CLOUD FRACTION · '+date;
+ },()=>{if(daysAgo<4)loadWeather(daysAgo+1);else document.querySelector('.status').textContent='CLOUD DATA UNAVAILABLE';});
+}
+loadSatellite(1);
+let showNight=false,showWeather=false;
+document.querySelector('#home').addEventListener('click',()=>{camera.position.set(0,0,5.9);camera.up.set(0,1,0);controls.target.set(0,0,0);controls.reset();});
+document.querySelector('#weather').addEventListener('click',e=>{
+ showWeather=!showWeather;if(showWeather&&!weatherMat.map)loadWeather(1);
+ weatherMesh.visible=showWeather&&!!weatherMat.map;e.currentTarget.classList.toggle('active',showWeather);
+ e.currentTarget.textContent=showWeather?'WEATHER ON':'WEATHER';
+});
+document.querySelector('#lights').addEventListener('click',e=>{
+ showNight=!showNight;nightMat.uniforms.nightOpacity.value=showNight?1:0;
+ e.currentTarget.classList.toggle('active',showNight);e.currentTarget.textContent=showNight?'LIGHTS ON':'NIGHT LIGHTS';
+});
+function animate(){requestAnimationFrame(animate);controls.update();const distance=camera.position.distanceTo(controls.target);const km=Math.max(180,Math.round((distance-1)*408/4.9));document.querySelector('#altitude').textContent=km.toLocaleString()+' km';renderer.render(scene,camera)}
 animate();
 const hide=()=>document.querySelector('#loading').classList.add('hide');
-setTimeout(hide,2200);earthMat.map.addEventListener?.('load',hide);
+setTimeout(hide,2800);earthMat.map.addEventListener?.('load',hide);
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
 </script>
 </body></html>

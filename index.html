@@ -55,7 +55,7 @@ const controls=new TrackballControls(camera,renderer.domElement);
 controls.rotateSpeed=2.4;controls.zoomSpeed=.85;controls.panSpeed=0;controls.noPan=true;controls.noZoom=false;
 controls.staticMoving=false;controls.dynamicDampingFactor=.12;controls.minDistance=3.15;controls.maxDistance=11;
 const loader=new THREE.TextureLoader();loader.setCrossOrigin('anonymous');
-const tex=(name)=>loader.load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/'+name);
+const tex=(name)=>loader.load('https://threejs.org/examples/textures/planets/'+name,undefined,undefined,()=>{console.warn('Earth texture failed to load:',name);});
 const earthGroup=new THREE.Group();scene.add(earthGroup);
 const geometry=new THREE.SphereGeometry(1,96,96);
 const earthMat=new THREE.MeshPhongMaterial({color:0xffffff,specular:new THREE.Color(0x263a48),shininess:13});
@@ -75,7 +75,7 @@ weatherMesh.visible=false;weatherMesh.renderOrder=3;earthGroup.add(weatherMesh);
 const atmosphereMat=new THREE.ShaderMaterial({vertexShader:`varying vec3 vNormal;varying vec3 vView;void main(){vNormal=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);vView=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,fragmentShader:`varying vec3 vNormal;varying vec3 vView;void main(){float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),3.1);gl_FragColor=vec4(0.20,0.53,0.82,rim*.72);}`,transparent:true,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
 const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.075,96,96),atmosphereMat);earthGroup.add(atmosphere);
 const starsGeo=new THREE.BufferGeometry(),starPositions=[];for(let i=0;i<2600;i++){const r=THREE.MathUtils.randFloat(35,130),u=Math.random()*Math.PI*2,v=Math.acos(THREE.MathUtils.randFloatSpread(2));starPositions.push(r*Math.sin(v)*Math.cos(u),r*Math.cos(v),r*Math.sin(v)*Math.sin(u));}starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));const stars=new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0xc6d8e8,size:.11,sizeAttenuation:true,transparent:true,opacity:.78}));scene.add(stars);
-const sun=new THREE.DirectionalLight(0xfff1dc,2.35);scene.add(sun);scene.add(new THREE.AmbientLight(0x34495f,.16));
+const sun=new THREE.DirectionalLight(0xfff1dc,2.35);scene.add(sun);scene.add(new THREE.AmbientLight(0x8297ad,.42));
 const sunVector=new THREE.Vector3();
 function updateSun(){
  const jd=Date.now()/86400000+2440587.5,T=(jd-2451545)/36525,rad=Math.PI/180;

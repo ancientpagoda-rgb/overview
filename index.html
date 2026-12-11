@@ -102,12 +102,34 @@ function loadGibs(layer,daysAgo,format,onLoad,onError){
  const date=utcDateDaysAgo(daysAgo),tl=new THREE.TextureLoader();tl.setCrossOrigin('anonymous');
  tl.load(gibsUrl(layer,date,format),texture=>{texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=renderer.capabilities.getMaxAnisotropy();texture.minFilter=THREE.LinearMipmapLinearFilter;onLoad(texture,date);},undefined,onError);
 }
+function hasUsableSatelliteTexture(texture){
+ try{
+  const img=texture.image;if(!img||!img.width||!img.height)return false;
+  const canvas=document.createElement('canvas');canvas.width=64;canvas.height=32;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,64,32);
+  const pixels=ctx.getImageData(0,0,64,32).data;let lit=0,valid=0;
+  for(let i=0;i<pixels.length;i+=4){
+   if(pixels[i+3]>16){valid++;if(pixels[i]+pixels[i+1]+pixels[i+2]>90)lit++;}
+  }
+  return valid>100&&lit>valid*.025;
+ }catch(error){return false;}
+}
 function loadSatellite(daysAgo){
  loadGibs('MODIS_Terra_CorrectedReflectance_TrueColor',daysAgo,'image/jpeg',(texture,date)=>{
-  const old=earthMat.map;earthMat.map=texture;earthMat.needsUpdate=true;if(old)old.dispose();
+  if(!hasUsableSatelliteTexture(texture)){
+   texture.dispose();
+   document.querySelector('.status').textContent='BASE EARTH MAP · SATELLITE LAYER UNAVAILABLE';
+   document.querySelector('.eyebrow').textContent='EARTH · ORBIT · 408 KM';
+   return;
+  }
+  const old=earthMat.map;earthMat.map=texture;earthMat.needsUpdate=true;
+  if(old&&old!==texture)old.dispose();
   document.querySelector('.status').textContent='NASA SATELLITE · '+date;
   document.querySelector('.eyebrow').textContent='NASA TERRA / MODIS · DAILY TRUE COLOUR';
- },()=>{if(daysAgo<4)loadSatellite(daysAgo+1);else document.querySelector('.status').textContent='SATELLITE DATA UNAVAILABLE';});
+ },()=>{if(daysAgo<4)loadSatellite(daysAgo+1);else{
+  document.querySelector('.status').textContent='BASE EARTH MAP · SATELLITE LAYER UNAVAILABLE';
+  document.querySelector('.eyebrow').textContent='EARTH · ORBIT · 408 KM';
+ }});
 }
 function loadWeather(daysAgo){
  loadGibs('MODIS_Terra_Cloud_Fraction_Day',daysAgo,'image/png',(texture,date)=>{

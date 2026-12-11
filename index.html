@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#030812" />
+  <meta name="description" content="A living view of Earth from orbit." />
+  <title>OVERVIEW — Earth from orbit</title>
+  <style>
+    :root{color-scheme:dark;--ink:#eef5fa;--muted:#9eafbd;--line:rgba(190,220,240,.18);--glass:rgba(5,13,23,.48)}
+    *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030812;color:var(--ink);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+    #scene{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}
+    .vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 34%,rgba(0,3,10,.18) 72%,rgba(0,2,8,.66) 100%)}
+    header{position:fixed;top:0;left:0;right:0;padding:clamp(20px,4vw,48px);display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+    .brand{letter-spacing:.34em;font-size:12px;font-weight:650}.tagline{margin-top:9px;color:var(--muted);font-size:11px;letter-spacing:.12em}
+    .status{font-size:10px;letter-spacing:.16em;color:#b7d7e8;text-align:right}.status:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#77d7cf;margin:0 9px 1px 0;box-shadow:0 0 12px #77d7cf}
+    .caption{position:fixed;left:clamp(20px,4vw,48px);bottom:clamp(100px,15vh,150px);pointer-events:none}
+    .eyebrow{font-size:10px;letter-spacing:.22em;color:#b9d7e8;text-transform:uppercase}.caption h1{font-size:clamp(34px,6vw,72px);font-weight:350;letter-spacing:-.055em;margin:12px 0 8px}.caption p{margin:0;color:#b6c5d0;font-size:13px;line-height:1.6;max-width:320px}
+    .readout{position:fixed;right:clamp(20px,4vw,48px);bottom:clamp(100px,15vh,150px);text-align:right;color:#c1d1dc;font-variant-numeric:tabular-nums;pointer-events:none}
+    .readout .value{font-size:22px;font-weight:350;letter-spacing:.03em}.readout .label{font-size:9px;color:#8fa5b5;letter-spacing:.18em;margin-top:5px}
+    nav{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);display:flex;gap:8px;padding:7px;border:1px solid var(--line);border-radius:999px;background:var(--glass);backdrop-filter:blur(18px);box-shadow:0 10px 40px #0005}
+    button{appearance:none;border:0;background:transparent;color:#b9c9d4;padding:11px 15px;border-radius:999px;font:inherit;font-size:11px;letter-spacing:.08em;cursor:pointer;transition:background .2s,color .2s}
+    button:hover{background:#ffffff12;color:white}button.active{background:#d8edf5;color:#07111b}
+    .hint{position:fixed;right:clamp(20px,4vw,48px);top:clamp(65px,10vh,100px);font-size:10px;letter-spacing:.12em;color:#8298a9;text-align:right;line-height:1.8}
+    .loading{position:fixed;inset:0;display:grid;place-items:center;background:#030812;z-index:5;transition:opacity .8s ease}
+    .loading.hide{opacity:0;pointer-events:none}.loading-inner{text-align:center;letter-spacing:.28em;font-size:11px;color:#c4dce8}.loader{width:90px;height:1px;background:#203746;margin:18px auto;overflow:hidden}.loader:after{content:"";display:block;width:40%;height:100%;background:#9bd4e4;animation:load 1.4s ease-in-out infinite}@keyframes load{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+    @media(max-width:600px){.hint{display:none}.caption{bottom:112px}.caption p{max-width:250px;font-size:11px}.readout{bottom:115px}.readout .value{font-size:16px}.readout .label{font-size:8px}nav{bottom:18px;width:calc(100% - 28px);justify-content:center}button{padding:11px 12px;font-size:10px}}
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.164.1/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <div id="scene"></div><div class="vignette"></div>
+  <div class="loading" id="loading"><div class="loading-inner">PREPARING THE VIEW<div class="loader"></div><span style="font-size:9px;color:#78909f;letter-spacing:.16em">EARTH · ORBIT · 400 KM</span></div></div>
+  <header><div><div class="brand">O V E R V I E W</div><div class="tagline">A living view of Earth from orbit</div></div><div class="status">ORBITAL VIEW</div></header>
+  <div class="hint">DRAG TO LOOK AROUND<br>SCROLL TO APPROACH / REcede</div>
+  <section class="caption"><div class="eyebrow">LOW EARTH ORBIT · 51.6° INCLINATION</div><h1>One world.</h1><p>No borders from here. Just one living planet, suspended in the quiet.</p></section>
+  <div class="readout"><div class="value" id="altitude">408 km</div><div class="label">ORBITAL ALTITUDE</div></div>
+  <nav aria-label="View controls">
+    <button id="orbit" class="active">ORBIT</button><button id="pause">PAUSE</button><button id="home">RESET VIEW</button><button id="lights">NIGHT SIDE</button>
+  </nav>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const mount=document.querySelector('#scene');
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x030812);
+const camera=new THREE.PerspectiveCamera(36,innerWidth/innerHeight,.1,2000);
+camera.position.set(0,0,5.9);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;mount.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.045;controls.minDistance=3.25;controls.maxDistance=11;controls.rotateSpeed=.42;controls.zoomSpeed=.65;controls.enablePan=false;controls.autoRotate=true;controls.autoRotateSpeed=.28;
+const loader=new THREE.TextureLoader();loader.setCrossOrigin('anonymous');
+const tex=(name)=>loader.load('https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/textures/planets/'+name);
+const earthGroup=new THREE.Group();scene.add(earthGroup);
+const geometry=new THREE.SphereGeometry(1,96,96);
+const earthMat=new THREE.MeshPhongMaterial({color:0xffffff,specular:new THREE.Color(0x263a48),shininess:13});
+earthMat.map=tex('earth_atmos_2048.jpg');earthMat.specularMap=tex('earth_specular_2048.jpg');earthMat.bumpMap=tex('earth_normal_2048.jpg');earthMat.bumpScale=.018;
+const earth=new THREE.Mesh(geometry,earthMat);earth.rotation.y=-1.35;earthGroup.add(earth);
+const nightMat=new THREE.MeshBasicMaterial({map:tex('earth_lights_2048.png'),transparent:true,blending:THREE.AdditiveBlending,opacity:0,depthWrite:false});
+const night=new THREE.Mesh(new THREE.SphereGeometry(1.001,96,96),nightMat);night.rotation.copy(earth.rotation);earthGroup.add(night);
+const cloudMat=new THREE.MeshPhongMaterial({map:tex('earth_clouds_1024.png'),transparent:true,opacity:.42,depthWrite:false,blending:THREE.NormalBlending});
+const clouds=new THREE.Mesh(new THREE.SphereGeometry(1.012,96,96),cloudMat);clouds.rotation.copy(earth.rotation);earthGroup.add(clouds);
+const atmosphereMat=new THREE.ShaderMaterial({vertexShader:`varying vec3 vNormal;varying vec3 vView;void main(){vNormal=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.0);vView=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`,fragmentShader:`varying vec3 vNormal;varying vec3 vView;void main(){float rim=pow(1.0-max(dot(normalize(vNormal),normalize(vView)),0.0),3.1);gl_FragColor=vec4(0.20,0.53,0.82,rim*.72);}`,transparent:true,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false});
+const atmosphere=new THREE.Mesh(new THREE.SphereGeometry(1.075,96,96),atmosphereMat);earthGroup.add(atmosphere);
+const starsGeo=new THREE.BufferGeometry(),starPositions=[];for(let i=0;i<2600;i++){const r=THREE.MathUtils.randFloat(35,130),u=Math.random()*Math.PI*2,v=Math.acos(THREE.MathUtils.randFloatSpread(2));starPositions.push(r*Math.sin(v)*Math.cos(u),r*Math.cos(v),r*Math.sin(v)*Math.sin(u));}starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));const stars=new THREE.Points(starsGeo,new THREE.PointsMaterial({color:0xc6d8e8,size:.11,sizeAttenuation:true,transparent:true,opacity:.78}));scene.add(stars);
+const sun=new THREE.DirectionalLight(0xfff1dc,2.5);sun.position.set(-5,2,5);scene.add(sun);scene.add(new THREE.AmbientLight(0x34495f,.28));
+let paused=false,showNight=false;
+document.querySelector('#pause').addEventListener('click',e=>{paused=!paused;controls.autoRotate=!paused;e.currentTarget.textContent=paused?'RESUME':'PAUSE';e.currentTarget.classList.toggle('active',paused)});
+document.querySelector('#orbit').addEventListener('click',()=>{paused=false;controls.autoRotate=true;document.querySelector('#pause').textContent='PAUSE';document.querySelector('#pause').classList.remove('active')});
+document.querySelector('#home').addEventListener('click',()=>{camera.position.set(0,0,5.9);controls.target.set(0,0,0);controls.autoRotate=true;paused=false;document.querySelector('#pause').textContent='PAUSE';document.querySelector('#pause').classList.remove('active')});
+document.querySelector('#lights').addEventListener('click',e=>{showNight=!showNight;nightMat.opacity=showNight?.95:0;e.currentTarget.classList.toggle('active',showNight);e.currentTarget.textContent=showNight?'LIGHTS ON':'NIGHT SIDE'});
+function animate(){requestAnimationFrame(animate);if(!paused){clouds.rotation.y+=.00012;earthGroup.rotation.y+=.000035;}controls.update();const distance=camera.position.distanceTo(controls.target);const km=Math.max(180,Math.round((distance-1)*408/4.9));document.querySelector('#altitude').textContent=km.toLocaleString()+' km';renderer.render(scene,camera)}
+animate();
+const hide=()=>document.querySelector('#loading').classList.add('hide');
+setTimeout(hide,2200);earthMat.map.addEventListener?.('load',hide);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2))});
+</script>
+</body></html>
